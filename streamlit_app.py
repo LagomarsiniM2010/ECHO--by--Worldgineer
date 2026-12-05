@@ -2,8 +2,45 @@ import streamlit as st
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import base64
+import requests
+import os
 
 st.set_page_config(page_title="ECHO", page_icon="💙", layout="wide")
+
+
+# Sistema de notificaciones de ECHO
+def enviar_notificacion(mensaje, prioridad=3):
+    usuario = os.getenv("PUSHOVER_USER")
+    token = os.getenv("PUSHOVER_TOKEN")
+
+    if not usuario or not token:
+        st.error("Notificaciones no configuradas.")
+        return
+
+    try:
+        respuesta = requests.post(
+            "https://api.pushover.net/1/messages.json",
+            data={
+                "token": token,
+                "user": usuario,
+                "title": "ECHO - Asistencia",
+                "message": mensaje,
+                "priority": 1 if prioridad >= 4 else 0,
+                "sound": "pushover"
+            },
+            timeout=10
+        )
+
+        respuesta.raise_for_status()
+
+        if respuesta.json().get("status") == 1:
+            st.toast("Notificación enviada", icon="✅")
+        else:
+            st.error("No se pudo enviar la notificación.")
+
+    except (requests.RequestException, ValueError):
+        st.error("Error al enviar la notificación.")
+
 
 # Colores de ECHO ayuda de IA
 st.markdown("""
@@ -138,18 +175,21 @@ elif menu == "Asistencia":
             st.success("Me caí y necesito ayuda")
             hora = datetime.now(ZoneInfo("America/Puerto_Rico")).strftime("%I:%M %p")
             st.session_state.historial.append(hora + " - Me caí")
+            enviar_notificacion("Me caí y necesito ayuda", 5)
 
     with col2:
         if st.button("Tengo sed", key="agua", use_container_width=True):
             st.success("Necesito agua")
             hora = datetime.now(ZoneInfo("America/Puerto_Rico")).strftime("%I:%M %p")
             st.session_state.historial.append(hora + " - Tengo sed")
+            enviar_notificacion("Necesito agua", 3)
 
     with col3:
         if st.button("Tengo hambre", key="comida", use_container_width=True):
             st.success("Necesito comida")
             hora = datetime.now(ZoneInfo("America/Puerto_Rico")).strftime("%I:%M %p")
             st.session_state.historial.append(hora + " - Tengo hambre")
+            enviar_notificacion("Necesito comida", 3)
 
     # Segunda fila
     col4, col5, col6 = st.columns(3, gap="medium")
@@ -159,18 +199,21 @@ elif menu == "Asistencia":
             st.success("Necesito compañía")
             hora = datetime.now(ZoneInfo("America/Puerto_Rico")).strftime("%I:%M %p")
             st.session_state.historial.append(hora + " - Tengo miedo")
+            enviar_notificacion("Tengo miedo y necesito compañía", 4)
 
     with col5:
         if st.button("Necesito ayuda", key="ayuda", use_container_width=True):
             st.success("Necesito alguien que me ayude")
             hora = datetime.now(ZoneInfo("America/Puerto_Rico")).strftime("%I:%M %p")
             st.session_state.historial.append(hora + " - Necesito ayuda")
+            enviar_notificacion("Necesito ayuda", 5)
 
     with col6:
         if st.button("Tengo que ir al baño", key="bano", use_container_width=True):
             st.success("Necesito ir al baño")
             hora = datetime.now(ZoneInfo("America/Puerto_Rico")).strftime("%I:%M %p")
             st.session_state.historial.append(hora + " - Tengo que ir al baño")
+            enviar_notificacion("Necesito ir al baño", 4)
 
     st.divider()
     st.markdown('<p style="text-align: center; font-size: 18px; color: #174A73;">© 2026 Worldgineer. Todos los derechos reservados.</p>', unsafe_allow_html=True)
