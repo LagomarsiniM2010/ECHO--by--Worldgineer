@@ -4,18 +4,20 @@ from zoneinfo import ZoneInfo
 import base64
 import requests
 import os
+from echo_ai import preguntar_ia, clasificar
+from echo_voice import escuchar
 
 st.set_page_config(page_title="ECHO", page_icon="💙", layout="wide")
 
 
 # Sistema de notificaciones de ECHO
 def enviar_notificacion(mensaje, prioridad=3):
-    usuario = os.getenv("PUSHOVER_USER")
-    token = os.getenv("PUSHOVER_TOKEN")
+    usuario = os.getenv("PUSHOVER_USER") or st.secrets.get("PUSHOVER_USER")
+    token = os.getenv("PUSHOVER_TOKEN") or st.secrets.get("PUSHOVER_TOKEN")
 
     if not usuario or not token:
         st.error("Notificaciones no configuradas.")
-        return
+        return False
 
     try:
         respuesta = requests.post(
@@ -35,11 +37,13 @@ def enviar_notificacion(mensaje, prioridad=3):
 
         if respuesta.json().get("status") == 1:
             st.toast("Notificación enviada", icon="✅")
+            return True
         else:
             st.error("No se pudo enviar la notificación.")
 
     except (requests.RequestException, ValueError):
         st.error("Error al enviar la notificación.")
+    return False
 
 
 # Colores de ECHO ayuda de IA
@@ -136,21 +140,25 @@ if "historial" not in st.session_state:
     st.session_state.historial = []
 
 if "nombre" not in st.session_state:
-    st.session_state.nombre = "Maria N. Burgos"
+    st.session_state.nombre = "Persona de prueba"
 
 if "lugar" not in st.session_state:
-    st.session_state.lugar = "Home For Elderly"
+    st.session_state.lugar = "Hogar de prueba"
 
 if "familiar" not in st.session_state:
-    st.session_state.familiar = "Sebastian Lagomarsini"
+    st.session_state.familiar = "Cuidador de prueba"
 
 if "telefono" not in st.session_state:
-    st.session_state.telefono = "939-308-4067"
+    st.session_state.telefono = "No configurado"
 
 
 # Menu principal
-menu = st.sidebar.selectbox("Menu principal", ["Inicio", "Asistencia", "Orientación", "Encargado", "Configuración"])
+menu = st.sidebar.selectbox("Menu principal", ["Inicio", "Asistencia", "Orientación", "Asistente", "Encargado", "Configuración"])
 
+
+# Escucha global: fuera del menu para mantener el componente montado
+st.caption("Prototipo: no sustituye un sistema de emergencia. No uses datos reales sin controles de acceso y consentimiento.")
+escuchar(enviar_notificacion, clasificar)
 
 # Inicio
 if menu == "Inicio":
@@ -245,6 +253,25 @@ elif menu == "Orientación":
     st.markdown('<p style="text-align: center; font-size: 16px; color: #52616B; margin-top: -20px;">ECHO | Haz que tu mensaje retumbe</p>', unsafe_allow_html=True)
 
 
+# Asistente
+elif menu == "Asistente":
+    st.header("ECHO AI")
+    st.caption("Prueba con datos ficticios. Los mensajes se procesan mediante proveedores externos.")
+    chat = st.session_state.setdefault("echo_chat", [])
+    for msg in chat:
+        with st.chat_message(msg["role"]):
+            st.write(msg["content"])
+    if mensaje := st.chat_input("¿Cómo puedo ayudarte?"):
+        with st.chat_message("user"):
+            st.write(mensaje)
+        with st.chat_message("assistant"):
+            try:
+                respuesta = preguntar_ia(mensaje, chat)
+                st.write(respuesta)
+                chat.extend([{"role":"user","content":mensaje},{"role":"assistant","content":respuesta}])
+            except Exception:
+                st.warning("IA no disponible. Puedes usar los botones de asistencia.")
+
 # Encargado
 elif menu == "Encargado":
     st.header("Encargado")
@@ -299,6 +326,3 @@ elif menu == "Configuración":
     st.divider()
     st.markdown('<p style="text-align: center; font-size: 18px; color: #174A73;">© 2026 Worldgineer. Todos los derechos reservados.</p>', unsafe_allow_html=True)
     st.markdown('<p style="text-align: center; font-size: 16px; color: #52616B; margin-top: -20px;">ECHO | Haz que tu mensaje retumbe</p>', unsafe_allow_html=True)
-# link
-
-# https://super-space-succotash-jr9pgw554x4xhpppp-8501.app.github.dev/
