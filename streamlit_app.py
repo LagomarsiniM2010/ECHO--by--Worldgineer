@@ -1,3 +1,4 @@
+from echo_boricua import clasificar_local
 import streamlit as st
 from datetime import datetime
 from zoneinfo import ZoneInfo
