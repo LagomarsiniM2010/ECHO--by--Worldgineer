@@ -1,4 +1,3 @@
-
 import streamlit as st
 from supabase import create_client
 import base64
@@ -15,7 +14,7 @@ import time
 SUPABASE_URL = "https://orxdeyhuwuulobqwnwfo.supabase.co"
 SUPABASE_KEY = "sb_publishable_RMopXJCto8chTZoLY9spOA_q_D11-f3"
 
-COOKIE_NAME = "echo_session_v1"
+COOKIE_NAME = "echo_session_v2"
 SESSION_SECONDS = 30 * 24 * 60 * 60
 
 
@@ -52,7 +51,6 @@ def cifrado():
 def guardar_sesion(sesion, cookies):
 
     datos = {
-        "access_token": sesion.access_token,
         "refresh_token": sesion.refresh_token,
         "created_at": st.session_state.setdefault(
             "echo_session_created",
@@ -86,7 +84,7 @@ def guardar_sesion(sesion, cookies):
 
 def recuperar_sesion(supabase, cookies):
 
-    token = st.context.cookies.get(COOKIE_NAME)
+    token = cookies.get(COOKIE_NAME) or st.context.cookies.get(COOKIE_NAME)
 
     if not token:
         return False
@@ -103,8 +101,7 @@ def recuperar_sesion(supabase, cookies):
         if time.time() - datos["created_at"] >= SESSION_SECONDS:
             return False
 
-        respuesta = supabase.auth.set_session(
-            datos["access_token"],
+        respuesta = supabase.auth.refresh_session(
             datos["refresh_token"]
         )
 
@@ -176,6 +173,9 @@ def autenticar():
     supabase = servidor()
     cookies = gestor_cookies()
 
+    st.caption("Sesión guardada: " + ("Sí" if cookies.get(COOKIE_NAME) else "No"))
+    st.caption("Cookie recibida por Streamlit: " + ("Sí" if st.context.cookies.get(COOKIE_NAME) else "No"))
+
     # COMPROBAR SESIÓN ACTUAL
 
     try:
@@ -216,11 +216,11 @@ def autenticar():
         "echo_recuperacion_intentada"
     ):
 
-        st.session_state.echo_recuperacion_intentada = True
+        if cookies.get(COOKIE_NAME) or st.context.cookies.get(COOKIE_NAME):
+            st.session_state.echo_recuperacion_intentada = True
 
-        if recuperar_sesion(supabase, cookies):
-
-            return True
+            if recuperar_sesion(supabase, cookies):
+                return True
 
     supabase = servidor()
 
@@ -295,6 +295,7 @@ def autenticar():
 
                     if respuesta.session:
 
+                        st.session_state.echo_recuperacion_intentada = True
                         st.session_state.echo_session_created = (
                             time.time()
                         )
