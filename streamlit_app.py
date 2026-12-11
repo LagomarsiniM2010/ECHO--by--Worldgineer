@@ -12,8 +12,7 @@ from io import BytesIO
 from echo_ai import preguntar_ia, clasificar
 from echo_voice import escuchar
 from echo_auth import autenticar, cerrar_sesion
-from echo_onboarding import configuracion_inicial
-
+from echo_onboarding import configuracion_inicial, mostrar_seres_queridos
 st.set_page_config(page_title="ECHO", page_icon="💙", layout="wide", initial_sidebar_state="auto")
 
 if not autenticar():
@@ -310,6 +309,11 @@ elif menu == "Orientación":
         st.image(st.session_state.foto_familiar, width=260)
     st.write("Nombre: " + st.session_state.familiar)
     st.write("📞 Teléfono: " + st.session_state.telefono)
+
+    st.divider()
+
+    # Fotografías de los seres queridos guardadas en Supabase
+    mostrar_seres_queridos()
 
     st.divider()
 

@@ -178,3 +178,58 @@ def configuracion_inicial():
     if st.button('Cerrar sesión'):
         cerrar_sesion()
     return False
+def mostrar_seres_queridos():
+
+    supabase = servidor()
+
+    st.subheader("❤️ Mis seres queridos")
+    st.write("Estas son las personas importantes en tu vida.")
+
+    try:
+        usuario = supabase.auth.get_user().user
+        uid = str(usuario.id)
+
+        respuesta = (
+            supabase.table("echo_family")
+            .select("*")
+            .eq("user_id", uid)
+            .execute()
+        )
+
+        familiares = respuesta.data
+
+        if not familiares:
+            st.info("Todavía no hay seres queridos registrados.")
+            return
+
+        columnas = st.columns(2)
+
+        for i, persona in enumerate(familiares):
+
+            with columnas[i % 2]:
+
+                with st.container(border=True):
+
+                    if persona["foto_path"]:
+
+                        try:
+                            imagen = supabase.storage.from_(
+                                "echo_photos"
+                            ).download(persona["foto_path"])
+
+                            st.image(
+                                imagen,
+                                use_container_width=True
+                            )
+
+                        except Exception:
+                            st.warning("No se pudo cargar la fotografía.")
+
+                    else:
+                        st.caption("Sin fotografía")
+
+                    st.subheader(persona["nombre"])
+                    st.write(persona["parentesco"])
+
+    except Exception:
+        st.error("No se pudieron cargar los seres queridos.")
