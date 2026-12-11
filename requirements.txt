@@ -3,3 +3,5 @@ requests
 openai
 supabase
 Pillow
+extra-streamlit-components
+cryptography
