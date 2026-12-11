@@ -4,11 +4,18 @@ from zoneinfo import ZoneInfo
 import base64
 import requests
 import os
+import hmac
+import streamlit.components.v1 as components
+from PIL import Image
+from io import BytesIO
 from echo_ai import preguntar_ia, clasificar
 from echo_voice import escuchar
+from echo_auth import autenticar, cerrar_sesion
 
-st.set_page_config(page_title="ECHO", page_icon="💙", layout="wide")
+st.set_page_config(page_title="ECHO", page_icon="💙", layout="wide", initial_sidebar_state="auto")
 
+if not autenticar():
+    st.stop()
 
 # Sistema de notificaciones de ECHO
 def enviar_notificacion(mensaje, prioridad=3):
@@ -50,42 +57,60 @@ def enviar_notificacion(mensaje, prioridad=3):
 st.markdown("""
 <style>
 
-/* Menu lateral */
-[data-testid="stSidebar"] { background-color: #E8F1F5; }
+/* Diseño moderno, conservando el sidebar nativo */
+.stApp { background: #F5F8FC; color: #202B33; }
+[data-testid="stSidebar"] { background: #E8F1F5; transition-duration: 100ms !important; }
+[data-testid="stSidebar"] p { color: #174A73; font-weight: 600; }
 
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] p { color: #174A73; font-size: 25px; font-weight: bold; }
+/* Flechas nativas de apertura y cierre, visibles sobre el fondo claro */
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"],
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="stSidebarCollapsedControl"] button,
+[data-testid="collapsedControl"] button,
+button[aria-label="Close sidebar"],
+button[aria-label="Open sidebar"] {
+    color: #174A73 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+[data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stSidebarCollapsedControl"] svg,
+[data-testid="collapsedControl"] svg {
+    color: #174A73 !important;
+    fill: currentColor !important;
+    opacity: 1 !important;
+}
+[data-testid="stSidebarCollapseButton"] span,
+[data-testid="stSidebarCollapsedControl"] span,
+[data-testid="collapsedControl"] span {
+    color: #174A73 !important;
+    opacity: 1 !important;
+}
 
-[data-testid="stSidebar"] [data-baseweb="select"] > div { background-color: #FFFFFF; border: 2px solid #174A73; border-radius: 12px; min-height: 62px; }
-[data-testid="stSidebar"] [data-baseweb="select"] span { color: #174A73; font-size: 24px; }
-
-/* Fondo */
-.stApp { background-color: #FFF8ED; color: #202B33; }
-
-/* Letras generales */
-.stApp p { font-size: 25px; line-height: 1.5; }
-
-/* Titulos */
-.stApp h1 { font-size: 55px; color: #174A73 !important; }
-.stApp h2 { font-size: 42px; color: #174A73 !important; }
-.stApp h3 { font-size: 34px; color: #174A73 !important; }
-
-/* Recuadros */
-[data-testid="stAlert"] p { font-size: 25px; }
-
-/* Campos de configuracion */
-.stTextInput label { font-size: 24px; font-weight: bold; }
-.stTextInput input { font-size: 25px; min-height: 62px; }
-
-/* Numeros del historial */
+[data-testid="stSidebar"] .stButton > button { background: #FFFFFF; color: #174A73; border: 1px solid #CCDDEB; min-height: 50px; font-size: 18px; text-align: left; justify-content: flex-start; box-shadow: none; }
+[data-testid="stSidebar"] .stButton > button[kind="primary"] { background: #174A73; color: white; }
+/* Contraste del texto en todas las opciones del menú */
+[data-testid="stSidebar"] .stButton > button p { color: #174A73 !important; }
+[data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover { background: #D2E5F5; color: #174A73; }
+[data-testid="stSidebar"] .stButton > button[kind="primary"]:hover { background: #123B5D; color: #FFFFFF; }
+[data-testid="stSidebar"] .stButton > button[kind="primary"] p,
+[data-testid="stSidebar"] .stButton > button[kind="primary"]:hover p { color: #FFFFFF !important; }
+[data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover p { color: #174A73 !important; }
+.block-container { max-width: 1200px; padding-top: 2rem; }
+.stApp p { font-size: 21px; line-height: 1.5; }
+.stApp h1 { font-size: clamp(32px, 5vw, 48px); color: #174A73 !important; }
+.stApp h2 { font-size: clamp(27px, 4vw, 38px); color: #174A73 !important; }
+.stApp h3 { font-size: 28px; color: #174A73 !important; }
+[data-testid="stAlert"] { border-radius: 16px; }
+.stTextInput input { font-size: 20px; min-height: 52px; }
 [data-testid="stMetricValue"] { font-size: 44px; }
-
-/* Textos pequeños */
-.stApp [data-testid="stCaptionContainer"] p { font-size: 20px; }
-
-/* Botones normales */
-.stButton > button { background-color: #174A73; color: white; font-size: 25px; font-weight: bold; min-height: 72px; border-radius: 14px; width: 100%; }
-.stButton > button:hover { background-color: #176B55; color: white; }
+.stApp [data-testid="stCaptionContainer"] p { font-size: 16px; }
+.stButton > button, .stFormSubmitButton > button { background: #174A73; color: white; font-size: 21px; font-weight: 600; min-height: 64px; border-radius: 16px; width: 100%; box-shadow: 0 4px 12px #174A731A; }
+.stButton > button:hover, .stFormSubmitButton > button:hover { background: #176B55; color: white; }
+@media (max-width: 768px) { .block-container { padding: 1rem; } .stApp p { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
 
 /* Colores de asistencia */
 .st-key-caida button { background-color: #A42424; border: 2px solid #A42424; }
@@ -127,12 +152,12 @@ with open("ECHO.png", "rb") as imagen:
 # LOGO
 st.markdown(f"""
 <div style="display: flex; align-items: center; gap: 5px;">
-    <img src="data:image/png;base64,{logo}" width="200">
-    <h1 style="font-size: px; position: relative; top: 10px;">ECHO</h1>
+    <img src="data:image/png;base64,{logo}" width="110">
+    <h1 style="margin: 0;">ECHO</h1>
 </div>
 """, unsafe_allow_html=True)
 
-st.markdown('<p style="margin-top: -80px; margin-left: 50px; font-size: 26px;">Haz que tu mensaje retumbe</p>', unsafe_allow_html=True)
+st.markdown('<p style="margin: 0 0 20px; font-size: 20px;">Haz que tu mensaje retumbe</p>', unsafe_allow_html=True)
 
 
 # Guardamos la informacion
@@ -152,17 +177,53 @@ if "telefono" not in st.session_state:
     st.session_state.telefono = "No configurado"
 
 
-# Menu principal
-menu = st.sidebar.selectbox("Menu principal", ["Inicio", "Asistencia", "Orientación", "Asistente", "Encargado", "Configuración"])
+# Menu principal: botones nativos, sin campo de búsqueda ni teclado móvil
+st.session_state.setdefault("pagina_echo", "Inicio")
+st.session_state.setdefault("config_autorizada", False)
+st.session_state.setdefault("foto_familiar", None)
+
+def cambiar_pagina(pagina):
+    st.session_state.pagina_echo = pagina
+    st.session_state.config_autorizada = False
+
+with st.sidebar:
+    st.title("ECHO 💙")
+    st.caption("Menú principal")
+    for opcion in ["Inicio", "Asistencia", "Orientación", "Asistente", "Encargado", "Configuración"]:
+        st.button(opcion, key="nav_echo_" + opcion, use_container_width=True,
+                  type="primary" if st.session_state.pagina_echo == opcion else "secondary",
+                  on_click=cambiar_pagina, args=(opcion,))
+
+menu = st.session_state.pagina_echo
+
+# Cierre inmediato al seleccionar una opción. Mejora opcional del navegador.
+components.html("""
+<script>
+try {
+    const d = window.parent.document;
+    if (!d.__echoMenuListener) {
+        d.__echoMenuListener = true;
+        d.addEventListener('click', function(e) {
+            const btn = e.target.closest('button');
+            if (!btn || !btn.closest('[data-testid="stSidebar"]')) return;
+            if (!['Inicio','Asistencia','Orientación','Asistente','Encargado','Configuración'].includes(btn.innerText.trim())) return;
+            btn.blur();
+            const sidebar = d.querySelector('[data-testid="stSidebar"]');
+            const close = sidebar?.querySelector('[data-testid="stSidebarCollapseButton"] button, button[data-testid="stSidebarCollapseButton"], button[aria-label="Close sidebar"]');
+            if (close && sidebar.getAttribute('aria-expanded') !== 'false') close.click();
+        });
+    }
+} catch (_) { /* El control manual nativo sigue disponible. */ }
+</script>
+""", height=0, width=0)
 
 
-# Escucha global: fuera del menu para mantener el componente montado
+# Aviso general del prototipo
 st.caption("Prototipo: no sustituye un sistema de emergencia. No uses datos reales sin controles de acceso y consentimiento.")
-escuchar(enviar_notificacion, clasificar)
-
 # Inicio
 if menu == "Inicio":
     st.header("Bienvenido a ECHO")
+    escuchar(enviar_notificacion, clasificar)
     st.write("Aquí puedes encontrar información sobre cómo utilizar la aplicación y sus funcionalidades.")
 
     st.divider()
@@ -240,6 +301,8 @@ elif menu == "Orientación":
     st.write("🏠 Estás en: " + st.session_state.lugar)
 
     st.subheader("👨‍👩‍👧 Mi persona de confianza")
+    if st.session_state.foto_familiar:
+        st.image(st.session_state.foto_familiar, width=260)
     st.write("Nombre: " + st.session_state.familiar)
     st.write("📞 Teléfono: " + st.session_state.telefono)
 
@@ -278,6 +341,8 @@ elif menu == "Encargado":
 
     # Mostramos los datos guardados
     st.subheader("Persona: " + st.session_state.nombre)
+    if st.session_state.foto_familiar:
+        st.image(st.session_state.foto_familiar, width=220, caption="Persona de confianza")
     st.write("🏠 Lugar: " + st.session_state.lugar)
     st.write("👨‍👩‍👧 Familiar: " + st.session_state.familiar)
     st.write("📞 Teléfono: " + st.session_state.telefono)
@@ -307,21 +372,71 @@ elif menu == "Encargado":
 # Configuración
 elif menu == "Configuración":
     st.header("Configuración")
-    st.write("Aquí puedes configurar la aplicación.")
+    st.write("Acceso reservado al cuidador.")
 
-    nombre = st.text_input("Nombre", value=st.session_state.nombre)
-    lugar = st.text_input("Lugar", value=st.session_state.lugar)
-    familiar = st.text_input("Familiar", value=st.session_state.familiar)
-    telefono = st.text_input("Teléfono", value=st.session_state.telefono)
+    try:
+        clave = os.getenv("ECHO_CONFIG_PASSWORD") or st.secrets.get("ECHO_CONFIG_PASSWORD")
+    except Exception:
+        clave = os.getenv("ECHO_CONFIG_PASSWORD")
 
-    # Guardamos los cambios
-    if st.button("Guardar información"):
-        st.session_state.nombre = nombre
-        st.session_state.lugar = lugar
-        st.session_state.familiar = familiar
-        st.session_state.telefono = telefono
+    if not clave:
+        st.warning("El administrador debe configurar ECHO_CONFIG_PASSWORD en Secrets.")
+    elif not st.session_state.config_autorizada:
+        with st.form("acceso_config", clear_on_submit=True):
+            intento = st.text_input("Contraseña", type="password")
+            entrar = st.form_submit_button("Desbloquear configuración")
+        if entrar:
+            if hmac.compare_digest(intento.encode("utf-8"), str(clave).encode("utf-8")):
+                st.session_state.config_autorizada = True
+                st.rerun()
+            else:
+                st.error("Contraseña incorrecta.")
+    else:
+        if st.button("🔒 Bloquear configuración"):
+            st.session_state.config_autorizada = False
+            st.rerun()
 
-        st.success("¡Información guardada!")
+        with st.form("datos_config"):
+            nombre = st.text_input("Nombre", value=st.session_state.nombre)
+            lugar = st.text_input("Lugar", value=st.session_state.lugar)
+            familiar = st.text_input("Familiar", value=st.session_state.familiar)
+            telefono = st.text_input("Teléfono", value=st.session_state.telefono)
+            st.subheader("Foto de la persona de confianza")
+            if st.session_state.foto_familiar:
+                st.image(st.session_state.foto_familiar, width=220)
+            foto = st.file_uploader("Selecciona una foto de tu dispositivo", type=["png", "jpg", "jpeg", "webp"])
+            eliminar = st.checkbox("Eliminar foto actual")
+            guardar = st.form_submit_button("Guardar información")
+
+        if guardar:
+            foto_nueva = st.session_state.foto_familiar
+            valida = True
+            if eliminar:
+                foto_nueva = None
+            elif foto is not None:
+                try:
+                    if foto.size > 10 * 1024 * 1024:
+                        raise ValueError("Foto demasiado grande")
+                    with Image.open(foto) as img:
+                        if img.width * img.height > 25_000_000:
+                            raise ValueError("Resolución demasiado grande")
+                        img = img.convert("RGB")
+                        img.thumbnail((1000, 1000))
+                        salida = BytesIO()
+                        img.save(salida, format="JPEG", quality=88)
+                        foto_nueva = salida.getvalue()
+                except Exception:
+                    valida = False
+                    st.error("Usa una imagen válida de hasta 10 MB y 25 megapíxeles.")
+            if valida:
+                st.session_state.nombre = nombre
+                st.session_state.lugar = lugar
+                st.session_state.familiar = familiar
+                st.session_state.telefono = telefono
+                st.session_state.foto_familiar = foto_nueva
+                st.session_state.config_autorizada = False
+                st.toast("Información guardada. Configuración bloqueada.", icon="✅")
+                st.rerun()
 
     st.divider()
     st.markdown('<p style="text-align: center; font-size: 18px; color: #174A73;">© 2026 Worldgineer. Todos los derechos reservados.</p>', unsafe_allow_html=True)
