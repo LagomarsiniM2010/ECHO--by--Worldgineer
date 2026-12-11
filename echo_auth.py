@@ -66,8 +66,7 @@ def guardar_sesion(sesion, cookies):
         COOKIE_NAME,
         token,
         expires_at=datetime.fromtimestamp(
-            datos["created_at"] + SESSION_SECONDS,
-            tz=timezone.utc
+            datos["created_at"] + SESSION_SECONDS
         ),
         secure=True,
         same_site="lax",
@@ -316,8 +315,10 @@ def autenticar():
 
                             return False
 
-                        time.sleep(1)
-                        st.rerun()
+                        st.success("Sesión iniciada correctamente.")
+                        st.info("Presiona Continuar a ECHO para terminar la prueba de sesión.")
+                        st.button("Continuar a ECHO", key="continuar_login")
+                        return False
 
     # CREAR CUENTA
 
