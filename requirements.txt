@@ -1,3 +1,5 @@
 streamlit>=1.51
 requests
 openai
+subabase
+Pillow
